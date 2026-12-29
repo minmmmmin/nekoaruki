@@ -1,3 +1,4 @@
+import { createServiceClient } from "@/lib/supabase/server";
 import { createClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 
@@ -13,9 +14,19 @@ export async function GET(request: Request) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
   );
 
-  const { error } = await supabase.from("posts").select("post_id").limit(1);
+  const serviceClient = await createServiceClient();
 
+  // 読み取りだけでは休止の予告が届いたため、書き込みも行う
+  const [read, write] = await Promise.all([
+    supabase.from("posts").select("post_id").limit(1),
+    serviceClient
+      .from("keepalive")
+      .upsert({ id: 1, pinged_at: new Date().toISOString() }),
+  ]);
+
+  const error = read.error ?? write.error;
   if (error) {
+    console.error("keepalive failed:", error);
     return NextResponse.json({ error: error.message }, { status: 500 });
   }
 
