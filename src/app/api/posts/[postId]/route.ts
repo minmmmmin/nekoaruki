@@ -54,7 +54,12 @@ export async function DELETE(request: Request) {
       const imageUrlParts = post.image_url.split(`${bucketName}/`);
       const imagePath = imageUrlParts.length > 1 ? imageUrlParts[1] : null;
 
-      if (imagePath) {
+      // image_url は投稿者が自由に書き換えられるため、本人のフォルダ直下の画像だけを削除する
+      const [ownerId, fileName, ...rest] = imagePath?.split("/") ?? [];
+      const isOwnImage =
+        ownerId === user.id && /^[\w-]+\.\w+$/.test(fileName ?? "") && rest.length === 0;
+
+      if (imagePath && isOwnImage) {
         const { error: storageError } = await supabaseAdminClient.storage
           .from(bucketName)
           .remove([imagePath]);
